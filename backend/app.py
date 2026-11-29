@@ -246,7 +246,7 @@ BLACKLIST_IPS = set()
 blocked_ips = set()
 detections = []
 auto_mitigate_enabled: bool = False
-AUTO_MITIGATE_THRESHOLD: float = 0.85
+AUTO_MITIGATE_THRESHOLD: float = 0.65
 
 def _is_protected_local_ip(ip: str) -> bool:
     """Protects loopback, this PC, and the default gateway from accidental auto-blocking."""
