@@ -735,6 +735,13 @@ document.addEventListener('DOMContentLoaded', () => {
             data.connected_devices.forEach(device => {
                 const item = document.createElement('li');
                 item.dataset.deviceIp = device.ip;
+                item.style.cursor = 'pointer';
+                item.title = `Click to filter Live Packet Log for ${device.ip}`;
+                item.addEventListener('click', () => {
+                    if (typeof window.filterLogsFromSearch === 'function') {
+                        window.filterLogsFromSearch(device.ip);
+                    }
+                });
                 const isHost = device.is_host || (device.name && device.name.includes('(This PC)'));
                 const isGateway = device.is_gateway || (device.name && (device.name.includes('Hotspot Host') || device.name.includes('Gateway')));
                 const hostBadge = isHost 
