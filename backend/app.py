@@ -248,10 +248,29 @@ detections = []
 auto_mitigate_enabled: bool = False
 AUTO_MITIGATE_THRESHOLD: float = 0.85
 
-def _auto_mitigate_threat(ip: str, threat: float, attack_name: str, reasons: list = None) -> bool:
-    """Automated IPS Mitigation: blocks high-threat external IP addresses via Windows Firewall."""
+def _is_protected_local_ip(ip: str) -> bool:
+    """Protects loopback, this PC, and the default gateway from accidental auto-blocking."""
+    if not ip or ip in ("unknown", "localhost", "::1") or ip.startswith("127."):
+        return True
+    try:
+        if ip == get_local_ip():
+            return True
+    except Exception:
+        pass
+    try:
+        gw = _get_default_gateway()
+        if gw and ip == gw:
+            return True
+    except Exception:
+        pass
+    return False
+
+def _auto_mitigate_threat(ip: str, threat: float, attack_name: str, reasons: list = None, allow_local: bool = False) -> bool:
+    """Automated IPS Mitigation: blocks high-threat IP addresses via Windows Firewall."""
     global blocked_ips
-    if _is_private_ip(ip) or ip in blocked_ips:
+    if ip in blocked_ips or _is_protected_local_ip(ip):
+        return False
+    if not allow_local and _is_private_ip(ip):
         return False
     try:
         rule_name = f"AI_IPS_AutoBlock_{ip.replace(':', '_')}"
@@ -1482,7 +1501,9 @@ async def unblock_ip(data: IPBlockRequest, user: dict = Depends(get_current_user
     
     # Remove firewall rule
     try:
-        subprocess.run(f"netsh advfirewall firewall delete rule name=\"Block_{ip}\"", shell=True)
+        subprocess.run(f"netsh advfirewall firewall delete rule name=\"Block_{ip}\"", shell=True, capture_output=True)
+        auto_rule = f"AI_IPS_AutoBlock_{ip.replace(':', '_')}"
+        subprocess.run(f"netsh advfirewall firewall delete rule name=\"{auto_rule}\"", shell=True, capture_output=True)
         if ip in blocked_ips:
             blocked_ips.remove(ip)
         
@@ -1616,7 +1637,15 @@ async def startup_event():
     os.environ["HONEYPOT_PORT"] = os.getenv("HONEYPOT_PORT", "2223")
     asyncio.create_task(live_packet_sniffer())
     asyncio.create_task(update_threat_feed())
-    asyncio.create_task(start_honeypot_service(manager))
+    def _handle_honeypot_automitigate(ip: str) -> bool:
+        if not auto_mitigate_enabled:
+            return False
+        return _auto_mitigate_threat(
+            ip, 1.0, "Honeypot Decoy Breach",
+            ["Deception Triggered", "Honeypot Decoy Breach"],
+            allow_local=True
+        )
+    asyncio.create_task(start_honeypot_service(manager, on_breach=_handle_honeypot_automitigate))
 
 @app.get("/health")
 async def health_check():
