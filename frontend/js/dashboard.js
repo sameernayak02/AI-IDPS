@@ -935,13 +935,21 @@ document.addEventListener('DOMContentLoaded', () => {
         li.id = alertId;
         li.dataset.ip = ip;
         li.className = 'alert-card-interactive bg-red-950/20 border border-red-500/20 border-l-4 border-l-red-500 p-3 rounded-xl mb-2.5';
+        const canBlock = ip && ip !== 'Unknown' && !blockedIPsSet.has(ip);
+        const blockBtnHtml = canBlock
+            ? `<button type="button" class="text-[11px] text-red-400 hover:text-red-300 font-mono bg-red-500/10 hover:bg-red-500/20 px-2 py-0.5 rounded transition shrink-0" title="Block this IP" onclick="event.stopPropagation(); window.blockIp('${escapeHTML(ip)}')">Block</button>`
+            : '';
+
         li.innerHTML = `
             <div class="flex flex-col gap-1.5">
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-slate-200 font-medium text-xs leading-snug">${escapeHTML(alertData.message)}</span>
-                    <button type="button" class="text-[11px] text-blue-400 hover:text-blue-300 font-mono bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded transition flex items-center gap-1 shrink-0" title="Locate threat on map">
-                        <i class="fas fa-crosshairs text-[10px]"></i> Map
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" class="text-[11px] text-blue-400 hover:text-blue-300 font-mono bg-blue-500/10 hover:bg-blue-500/20 px-2 py-0.5 rounded transition flex items-center gap-1 shrink-0" title="Locate threat on map">
+                            <i class="fas fa-crosshairs text-[10px]"></i> Map
+                        </button>
+                        ${blockBtnHtml}
+                    </div>
                 </div>
                 <div class="flex justify-between items-center mt-0.5 pt-1 border-t border-white/5">
                     <div class="flex items-center gap-1.5">
@@ -1076,6 +1084,7 @@ document.addEventListener('DOMContentLoaded', () => {
             alert('Communication error with security backend.');
         }
     };
+    window.blockIP = window.blockIp;
 
     // ── Utility ───────────────────────────────────────────────
     function escapeHTML(str) {
