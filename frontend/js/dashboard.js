@@ -690,7 +690,10 @@ document.addEventListener('DOMContentLoaded', () => {
             badge.className = 'device-suspicious-badge px-2 py-0.5 text-xs bg-red-500/20 text-red-400 font-bold rounded border border-red-500/40 uppercase tracking-wider ml-2';
             item.appendChild(badge);
         }
-        badge.textContent = info.count > 1 ? `⚠ SUSPICIOUS (${info.count})` : '⚠ SUSPICIOUS';
+        const reasonLabel = info.reason ? `: ${info.reason}` : '';
+        badge.textContent = info.count > 1
+            ? `⚠ SUSPICIOUS (${info.count})${reasonLabel}`
+            : `⚠ SUSPICIOUS${reasonLabel}`;
         badge.title = info.reason;
     }
 
