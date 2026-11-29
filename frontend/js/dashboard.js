@@ -500,9 +500,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     <button type="button" class="popup-btn popup-btn-locate" onclick="window.locateAlertForIP('${escapeHTML(ip)}')">
                         <i class="fas fa-bell"></i> Locate Alert
                     </button>
-                    <button type="button" class="popup-btn popup-btn-block" onclick="window.blockIP('${escapeHTML(ip)}')">
-                        <i class="fas fa-shield-alt"></i> Block IP
-                    </button>
+                    ${blockedIPsSet.has(ip)
+                        ? `<button type="button" class="popup-btn popup-btn-unblock" style="background:rgba(16,185,129,0.18);color:#34d399;border-color:rgba(16,185,129,0.4);" onclick="window.unblockIP('${escapeHTML(ip)}')">
+                               <i class="fas fa-unlock"></i> Unblock IP
+                           </button>`
+                        : `<button type="button" class="popup-btn popup-btn-block" onclick="window.blockIP('${escapeHTML(ip)}')">
+                               <i class="fas fa-shield-alt"></i> Block IP
+                           </button>`
+                    }
                 </div>
             </div>
         `;
@@ -956,9 +961,9 @@ document.addEventListener('DOMContentLoaded', () => {
         li.id = alertId;
         li.dataset.ip = ip;
         li.className = 'alert-card-interactive bg-red-950/20 border border-red-500/20 border-l-4 border-l-red-500 p-3 rounded-xl mb-2.5';
-        const canBlock = ip && ip !== 'Unknown' && !blockedIPsSet.has(ip);
-        const blockBtnHtml = canBlock
-            ? `<button type="button" class="text-[11px] text-red-400 hover:text-red-300 font-mono bg-red-500/10 hover:bg-red-500/20 px-2 py-0.5 rounded transition shrink-0" title="Block this IP" onclick="event.stopPropagation(); window.blockIp('${escapeHTML(ip)}')">Block</button>`
+        const hasValidIP = ip && ip !== 'Unknown';
+        const blockBtnHtml = hasValidIP
+            ? `<button type="button" class="alert-block-btn text-[11px] font-mono px-2 py-0.5 rounded transition shrink-0" data-ip="${escapeHTML(ip)}"></button>`
             : '';
 
         li.innerHTML = `
@@ -985,6 +990,11 @@ document.addEventListener('DOMContentLoaded', () => {
         li.addEventListener('click', () => {
             window.focusThreatOnMap(ip);
         });
+
+        const alertBlockBtn = li.querySelector('.alert-block-btn');
+        if (alertBlockBtn) {
+            applyAlertBlockBtnState(alertBlockBtn, ip);
+        }
 
         list.prepend(li);
 
@@ -1058,24 +1068,64 @@ document.addEventListener('DOMContentLoaded', () => {
                 </td>
                 <td><span class="threat-pill ${threatClass}">${threat.toFixed(2)}</span></td>
                 <td>
-                    ${log.auto_mitigated 
-                        ? `<span class="badge-auto-blocked" title="Autonomous IPS Mitigation">⚡ Auto-Blocked</span>` 
-                        : (blockedIPsSet.has(log.source) || log.is_blocked)
-                            ? `<span class="badge-blocked" title="Host is blocked on Firewall">✓ Blocked</span>`
-                            : `<button class="btn-block" onclick="window.blockIp('${escapeHTML(log.source)}')">Block</button>`
+                    ${(log.auto_mitigated || blockedIPsSet.has(log.source) || log.is_blocked)
+                        ? `<div class="flex items-center gap-1.5">
+                               <span class="${log.auto_mitigated ? 'badge-auto-blocked' : 'badge-blocked'}" title="Host is blocked on Firewall">${log.auto_mitigated ? '⚡ Auto-Blocked' : '✓ Blocked'}</span>
+                               <button class="btn-block" style="background:rgba(16,185,129,0.15);color:#34d399;border-color:rgba(16,185,129,0.35);" onclick="window.unblockIp('${escapeHTML(log.source)}')">Unblock</button>
+                           </div>`
+                        : `<button class="btn-block" onclick="window.blockIp('${escapeHTML(log.source)}')">Block</button>`
                     }
                 </td>`;
             tbody.appendChild(row);
         });
     }
 
-    // ── Block IP ──────────────────────────────────────────────
-    window.blockIp = async function (ip) {
-        if (!confirm(`Are you sure you want to block IP: ${ip}?\nThis will create a Windows Firewall rule.`)) return;
-        
+    // ── Block / Unblock IP ────────────────────────────────────
+    function applyAlertBlockBtnState(btn, ip) {
+        const isBlocked = blockedIPsSet.has(ip);
+        btn.className = isBlocked
+            ? 'alert-block-btn text-[11px] text-emerald-400 hover:text-emerald-300 font-mono bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 rounded transition shrink-0'
+            : 'alert-block-btn text-[11px] text-red-400 hover:text-red-300 font-mono bg-red-500/10 hover:bg-red-500/20 px-2 py-0.5 rounded transition shrink-0';
+        btn.textContent = isBlocked ? 'Unblock' : 'Block';
+        btn.title = isBlocked ? 'Unblock this IP' : 'Block this IP';
+        btn.onclick = (e) => {
+            e.stopPropagation();
+            if (blockedIPsSet.has(ip)) {
+                window.unblockIp(ip);
+            } else {
+                window.blockIp(ip);
+            }
+        };
+    }
+
+    function syncBlockUI(ip) {
+        renderLogsTable(currentSearchTerm);
+
+        const alertsList = document.getElementById('alerts-list');
+        if (alertsList) {
+            alertsList.querySelectorAll('.alert-block-btn').forEach(btn => {
+                if (btn.dataset.ip === ip) applyAlertBlockBtnState(btn, ip);
+            });
+        }
+
+        if (activeThreatMarkers.has(ip)) {
+            const entry = activeThreatMarkers.get(ip);
+            entry.marker.setPopupContent(
+                buildPopupHtml(ip, entry.geo || geoCache[ip] || {}, entry.reasons, entry.threatLevel, entry.count, entry.latestTime)
+            );
+        }
+    }
+
+    async function sendIPAction(endpoint, ip, shouldBlock) {
+        const actionLabel = shouldBlock ? 'block' : 'unblock';
+        const confirmMsg = shouldBlock
+            ? `Are you sure you want to block IP: ${ip}?\nThis will create a Windows Firewall rule.`
+            : `Are you sure you want to unblock IP: ${ip}?\nThis will remove the Windows Firewall rule.`;
+        if (!confirm(confirmMsg)) return;
+
         try {
-            console.log(`[IDS] Requesting block for IP: ${ip}`);
-            const res = await fetch(`${API_BASE}/block-ip`, {
+            console.log(`[IDS] Requesting ${actionLabel} for IP: ${ip}`);
+            const res = await fetch(`${API_BASE}${endpoint}`, {
                 method: 'POST',
                 headers: {
                     'Authorization': `Bearer ${token}`,
@@ -1083,29 +1133,46 @@ document.addEventListener('DOMContentLoaded', () => {
                 },
                 body: JSON.stringify({ ip: ip })
             });
-            
+
             const result = await res.json();
-            
-            if (res.ok) {
-                console.log(`[IDS] IP ${ip} blocked successfully.`);
-                blockedIPsSet.add(ip);
-                renderLogsTable(currentSearchTerm);
-                displaySecurityAlert({
-                    message: `SYSTEM ACTION: IP ${ip} has been blacklisted and blocked via Firewall.`,
-                    severity: 'High',
-                    timestamp: new Date().toISOString()
-                });
-                alert(`Success: ${ip} has been blocked.`);
-            } else {
-                console.error(`[IDS] Block failed:`, result);
-                alert(`Block failed: ${result.detail || 'Access denied'}`);
+            if (!res.ok) {
+                console.error(`[IDS] ${actionLabel} failed:`, result);
+                alert(`${shouldBlock ? 'Block' : 'Unblock'} failed: ${result.detail || 'Access denied'}`);
+                return;
             }
+
+            if (shouldBlock) {
+                blockedIPsSet.add(ip);
+            } else {
+                blockedIPsSet.delete(ip);
+                allLogs.forEach(l => {
+                    if (l.source === ip) {
+                        l.is_blocked = false;
+                        l.auto_mitigated = false;
+                    }
+                });
+            }
+
+            syncBlockUI(ip);
+            displaySecurityAlert({
+                source: ip,
+                message: shouldBlock
+                    ? `SYSTEM ACTION: IP ${ip} has been blacklisted and blocked via Firewall.`
+                    : `SYSTEM ACTION: IP ${ip} has been unblocked on Firewall.`,
+                severity: shouldBlock ? 'High' : 'Low',
+                timestamp: new Date().toISOString()
+            });
+            alert(`Success: ${ip} has been ${shouldBlock ? 'blocked' : 'unblocked'}.`);
         } catch (e) {
-            console.error('[IDS] Block request error:', e);
+            console.error(`[IDS] ${actionLabel} request error:`, e);
             alert('Communication error with security backend.');
         }
-    };
+    }
+
+    window.blockIp = (ip) => sendIPAction('/block-ip', ip, true);
     window.blockIP = window.blockIp;
+    window.unblockIp = (ip) => sendIPAction('/unblock-ip', ip, false);
+    window.unblockIP = window.unblockIp;
 
     // ── Utility ───────────────────────────────────────────────
     function escapeHTML(str) {
