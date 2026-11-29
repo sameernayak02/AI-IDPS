@@ -686,6 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ── Network Device Scanner ────────────────────────────────
     const suspiciousDevicesMap = new Map();
+    const protectedDeviceIPs = new Set();
 
     function applySuspiciousDeviceStyle(item, info) {
         if (!item || !info) return;
@@ -707,6 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function flagSuspiciousDevice(ip, reason) {
+        if (protectedDeviceIPs.has(ip)) return;
         const prev = suspiciousDevicesMap.get(ip) || { count: 0, reason: '' };
         const updated = { count: prev.count + 1, reason: reason || prev.reason || 'Suspicious Activity' };
         suspiciousDevicesMap.set(ip, updated);
@@ -749,6 +751,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 const isHost = device.is_host || (device.name && device.name.includes('(This PC)'));
                 const isGateway = device.is_gateway || (device.name && (device.name.includes('Hotspot Host') || device.name.includes('Gateway')));
+                if (isHost || isGateway) {
+                    protectedDeviceIPs.add(device.ip);
+                    suspiciousDevicesMap.delete(device.ip);
+                }
                 const hostBadge = isHost 
                     ? ` <span class="px-2 py-0.5 text-xs bg-blue-500/20 text-blue-300 font-bold rounded border border-blue-500/30 uppercase tracking-wider ml-1">THIS PC</span>`
                     : '';
