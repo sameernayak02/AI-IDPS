@@ -668,9 +668,45 @@ document.addEventListener('DOMContentLoaded', () => {
             reasons: reasons,
             timestamp: eventData.timestamp || new Date().toISOString()
         }, isInitial);
+
+        // 4. Flag matching connected device in Network Device Tracker
+        if (ip && ip !== 'Unknown') {
+            flagSuspiciousDevice(ip, reasons[0] || 'Suspicious Activity');
+        }
     }
 
     // ── Network Device Scanner ────────────────────────────────
+    const suspiciousDevicesMap = new Map();
+
+    function applySuspiciousDeviceStyle(item, info) {
+        if (!item || !info) return;
+        item.style.borderLeft = '3px solid #ff4757';
+        item.style.background = 'rgba(255, 71, 87, 0.12)';
+        item.title = `Last detected: ${info.reason}`;
+
+        let badge = item.querySelector('.device-suspicious-badge');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'device-suspicious-badge px-2 py-0.5 text-xs bg-red-500/20 text-red-400 font-bold rounded border border-red-500/40 uppercase tracking-wider ml-2';
+            item.appendChild(badge);
+        }
+        badge.textContent = info.count > 1 ? `⚠ SUSPICIOUS (${info.count})` : '⚠ SUSPICIOUS';
+        badge.title = info.reason;
+    }
+
+    function flagSuspiciousDevice(ip, reason) {
+        const prev = suspiciousDevicesMap.get(ip) || { count: 0, reason: '' };
+        const updated = { count: prev.count + 1, reason: reason || prev.reason || 'Suspicious Activity' };
+        suspiciousDevicesMap.set(ip, updated);
+
+        const deviceList = document.getElementById('device-list');
+        if (!deviceList) return;
+        for (const item of deviceList.children) {
+            if (item.dataset && item.dataset.deviceIp === ip) {
+                applySuspiciousDeviceStyle(item, updated);
+            }
+        }
+    }
     window.trackConnectedDevices = async function () {
         if (!token) return;
         const deviceList = document.getElementById('device-list');
@@ -691,6 +727,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             data.connected_devices.forEach(device => {
                 const item = document.createElement('li');
+                item.dataset.deviceIp = device.ip;
                 const isHost = device.is_host || (device.name && device.name.includes('(This PC)'));
                 const isGateway = device.is_gateway || (device.name && (device.name.includes('Hotspot Host') || device.name.includes('Gateway')));
                 const hostBadge = isHost 
@@ -704,6 +741,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? ` — <span class="text-blue-400 font-semibold">${escapeHTML(cleanName)}</span>` 
                     : '';
                 item.innerHTML = `<strong>${device.ip}</strong>${nameDisplay}${hostBadge}${gatewayBadge} &nbsp;|&nbsp; MAC: <span>${device.mac || 'N/A'}</span>`;
+                if (suspiciousDevicesMap.has(device.ip)) {
+                    applySuspiciousDeviceStyle(item, suspiciousDevicesMap.get(device.ip));
+                }
                 deviceList.appendChild(item);
             });
         } catch (err) {
