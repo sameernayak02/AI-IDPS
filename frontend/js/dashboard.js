@@ -669,8 +669,12 @@ document.addEventListener('DOMContentLoaded', () => {
             timestamp: eventData.timestamp || new Date().toISOString()
         }, isInitial);
 
-        // 4. Flag matching connected device in Network Device Tracker
-        if (ip && ip !== 'Unknown') {
+        // 4. Flag matching connected device in Network Device Tracker only for live critical/manual triggers
+        const isCriticalOrManual =
+            sev.toLowerCase() === 'critical' ||
+            threatVal >= 0.9 ||
+            reasons.some(r => /honeypot|deception|port scan/i.test(r));
+        if (!isInitial && isCriticalOrManual && ip && ip !== 'Unknown') {
             flagSuspiciousDevice(ip, reasons[0] || 'Suspicious Activity');
         }
     }
