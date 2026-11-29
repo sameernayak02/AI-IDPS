@@ -878,7 +878,21 @@ document.addEventListener('DOMContentLoaded', () => {
                     wsLogs.push(log);
                     allLogs.unshift(log);
                     if (wsLogs.length > 50) wsLogs.shift();
-                    if (allLogs.length > 200) allLogs.pop();
+                    if (allLogs.length > 200) {
+                        // Drop oldest normal packet so anomalies stay searchable
+                        let dropIdx = -1;
+                        for (let i = allLogs.length - 1; i >= 0; i--) {
+                            if (allLogs[i].class !== 'Anomaly') {
+                                dropIdx = i;
+                                break;
+                            }
+                        }
+                        if (dropIdx !== -1) {
+                            allLogs.splice(dropIdx, 1);
+                        } else {
+                            allLogs.pop();
+                        }
+                    }
 
                     // Throttled UI update for log table
                     if (!tableUpdatePending) {

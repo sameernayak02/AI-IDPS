@@ -28,6 +28,7 @@ async def handle_honeypot_connection(reader, writer, connection_manager):
             "proto": "TCP",
             "length": 0,
             "class": "Anomaly",
+            "attack_type": "Honeypot Decoy Breach",
             "threat_level": 1.0,
             "reasons": ["Deception Triggered", "Unauthorized Port Scan", "Decoy Connection"]
         }
