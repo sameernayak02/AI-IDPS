@@ -18,6 +18,7 @@ from collections import defaultdict
 from fastapi import FastAPI, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -48,6 +49,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def enforce_blocked_ips(request: Request, call_next):
+    client_ip = request.client.host if request.client else None
+    if client_ip and client_ip in blocked_ips and not _is_protected_local_ip(client_ip):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": f"Access Denied: IP {client_ip} is blocked by AI-IDPS."},
+        )
+    return await call_next(request)
 
 # --- MongoDB Setup (optional) ---
 ENABLE_MONGODB = os.getenv("ENABLE_MONGODB", "false").lower() == "true"
@@ -275,7 +286,7 @@ def _auto_mitigate_threat(ip: str, threat: float, attack_name: str, reasons: lis
     try:
         rule_name = f"AI_IPS_AutoBlock_{ip.replace(':', '_')}"
         subprocess.run(
-            f'netsh advfirewall firewall add rule name="{rule_name}" dir=in action=block remoteip={ip}',
+            f'netsh advfirewall firewall add rule name="{rule_name}" dir=in action=block remoteip={ip} enable=yes profile=any',
             shell=True,
             capture_output=True
         )
