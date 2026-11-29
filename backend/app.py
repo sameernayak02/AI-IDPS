@@ -1507,10 +1507,7 @@ async def unblock_ip(data: IPBlockRequest, user: dict = Depends(get_current_user
         raise HTTPException(status_code=403, detail="Admin access required")
     
     ip = data.ip
-    if ip not in blocked_ips:
-        return {"status": "success", "message": "IP not in blocked list"}
-    
-    # Remove firewall rule
+    # Always remove Windows Firewall rules even if backend restarted and in-memory blocked_ips was cleared
     try:
         subprocess.run(f"netsh advfirewall firewall delete rule name=\"Block_{ip}\"", shell=True, capture_output=True)
         auto_rule = f"AI_IPS_AutoBlock_{ip.replace(':', '_')}"
