@@ -1664,7 +1664,32 @@ async def health_check():
         "timestamp": datetime.now().isoformat()
     }
 
+def _ensure_windows_admin():
+    """Re-launch with Windows UAC Administrator privileges if not already elevated."""
+    if platform.system() != "Windows":
+        return
+    import ctypes
+    import sys
+
+    try:
+        is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        is_admin = False
+
+    if not is_admin:
+        script = os.path.abspath(__file__)
+        params = subprocess.list2cmdline([script, *sys.argv[1:]])
+        rc = ctypes.windll.shell32.ShellExecuteW(
+            None, "runas", sys.executable, params, os.path.dirname(script), 1
+        )
+        if rc <= 32:
+            print("[Startup] Administrator elevation cancelled or failed.")
+            sys.exit(1)
+        sys.exit(0)
+
+
 if __name__ == "__main__":
+    _ensure_windows_admin()
     import uvicorn
     # Start on 0.0.0.0:8000
     uvicorn.run(app, host="0.0.0.0", port=8000)

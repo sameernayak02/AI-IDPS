@@ -54,13 +54,14 @@ This IDPS includes a **multi-tiered device resolution pipeline** that resolves h
 
 ### Prerequisites
 * **Python 3.10+** (64-bit recommended)
-* **Npcap** or **WinPcap** installed on Windows (with *WinPcap API-compatible mode* enabled for Scapy raw sniffing)
-* Administrator terminal permissions (required for raw packet capture and Windows Firewall management)
+* **Npcap** installed on Windows (with **Install Npcap in WinPcap API-compatible Mode** enabled for Scapy raw sniffing; WinPcap is not needed)
+* **MongoDB Community Server** (optional — if `ENABLE_MONGODB=true` in `backend/.env`, install locally on `localhost:27017` via `winget install -e --id MongoDB.Server` or provide a MongoDB Atlas URI; otherwise the backend falls back to local JSON storage)
+* Administrator privileges on Windows (required for raw packet capture and Windows Defender Firewall management; `python app.py` automatically prompts for UAC elevation if started from a standard terminal)
 
 ---
 
 ### (1) Backend Setup
-1. Open a terminal (run as Administrator on Windows) and navigate to the `backend` directory:
+1. Open a terminal (run as Administrator on Windows, or accept the UAC prompt when starting `app.py`) and navigate to the `backend` directory:
    ```bash
    cd backend
    ```
