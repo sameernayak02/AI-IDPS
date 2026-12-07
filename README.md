@@ -99,11 +99,11 @@ This IDPS includes a **multi-tiered device resolution pipeline** that resolves h
 | :--- | :--- | :--- |
 | `GET` | `/api/scan-network` | Triggers multi-protocol ARP, mDNS, NetBIOS & Hotspot device discovery |
 | `WS` | `/ws/traffic` | Real-time WebSocket streaming live captured packets & AI threat evaluations |
-| `POST` | `/api/block-ip` | Blocks malicious IP via Windows Defender Firewall |
-| `POST` | `/api/unblock-ip` | Removes IP from Windows Defender Firewall blocklist |
+| `POST` | `/block-ip` | Blocks malicious IP via Windows Defender Firewall |
+| `POST` | `/unblock-ip` | Removes IP from Windows Defender Firewall blocklist |
 | `GET` | `/api/model-info` | Returns Machine Learning engine metrics and training statistics |
-| `POST` | `/api/token` | OAuth2 password bearer token authentication |
-| `POST` | `/api/register` | User and analyst registration endpoint |
+| `POST` | `/token` | OAuth2 password bearer token authentication |
+| `POST` | `/register` | User and analyst registration endpoint |
 
 ---
 
