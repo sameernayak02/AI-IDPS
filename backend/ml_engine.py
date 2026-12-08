@@ -223,14 +223,19 @@ class MLEngine:
             })
 
             attack_name = attack_classes.get(str(pred_class_idx), "Anomaly")
+            anomaly_confidence_threshold = 0.65
 
-            # Determine label and threat score
-            if pred_class_idx == 0:
-                # Normal traffic
+            # Determine label and threat score (ignore low-confidence noise < 65%)
+            if pred_class_idx == 0 or confidence < anomaly_confidence_threshold:
+                # Normal or low-confidence traffic treated as benign
                 label = "Normal"
-                threat_level = round(float(1.0 - probs[0]) * 0.25, 3) # Keep normal threat low (0.01 - 0.20)
-                threat_level = max(0.02, min(threat_level, 0.20))
-                reasons.append("Verified benign pattern (Confidence: {:.1f}%)".format(confidence * 100))
+                attack_name = "Normal"
+                threat_level = round(float(1.0 - probs[0]) * 0.25, 3) # Keep normal threat low (0.02 - 0.25)
+                threat_level = max(0.02, min(threat_level, 0.25))
+                if pred_class_idx == 0:
+                    reasons.append("Verified benign pattern (Confidence: {:.1f}%)".format(confidence * 100))
+                else:
+                    reasons.append("Below anomaly threshold — treated as normal ({:.1f}% confidence)".format(confidence * 100))
             else:
                 # Malicious traffic
                 label = "Anomaly"

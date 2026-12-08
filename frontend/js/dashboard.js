@@ -678,7 +678,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const isCriticalOrManual =
             sev.toLowerCase() === 'critical' ||
             threatVal >= 0.9 ||
-            reasons.some(r => /honeypot|deception|port scan/i.test(r));
+            reasons.some(r => /honeypot|deception/i.test(r)) ||
+            (threatVal >= 0.75 && reasons.some(r => /port scan/i.test(r)));
         if (!isInitial && isCriticalOrManual && ip && ip !== 'Unknown') {
             flagSuspiciousDevice(ip, reasons[0] || 'Suspicious Activity');
         }
